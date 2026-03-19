@@ -12,6 +12,40 @@ import Combine
 /// Synchronizer implementation for UIKit and iOS 13+
 // swiftlint:disable type_body_length file_length
 public class SDKSynchronizer: Synchronizer {
+    /// Set a custom directory containing checkpoint JSON files.
+    public static func setCustomCheckpointDirectory(_ url: URL?) {
+        BundleCheckpointSource.customCheckpointDirectory = url
+    }
+
+    /// Override confirmation policy for payment link flows.
+    public static func setFastConfirmations(_ enabled: Bool) {
+        ZcashRustBackend.overrideConfirmationsPolicy = enabled
+            ? ConfirmationsPolicy(trusted: 1, untrusted: 1, allowZeroConfShielding: true)
+            : nil
+    }
+
+    /// Fetch tree state from lightwalletd and write as checkpoint JSON file.
+    public func fetchAndWriteCheckpoint(height: BlockHeight, to directory: URL) async throws -> URL {
+        var blockID = BlockID()
+        blockID.height = UInt64(height)
+        let treeState = try await initializer.lightWalletService.getTreeState(blockID, mode: .direct)
+
+        let json = """
+        {
+          "network": "main",
+          "height": "\(height)",
+          "hash": "\(treeState.hash)",
+          "time": \(treeState.time),
+          "saplingTree": "\(treeState.saplingTree)",
+          "orchardTree": "\(treeState.orchardTree)"
+        }
+        """
+
+        let fileURL = directory.appendingPathComponent("\(height).json")
+        try json.data(using: .utf8)?.write(to: fileURL)
+        return fileURL
+    }
+
     private enum Constants {
         static let fixWitnessesLastVersionCall = "ud_fixWitnessesLastVersionCall"
     }

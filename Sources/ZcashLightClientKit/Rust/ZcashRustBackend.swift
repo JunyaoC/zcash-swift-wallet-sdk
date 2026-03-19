@@ -67,7 +67,10 @@ public struct ConfirmationsPolicy {
 }
 
 struct ZcashRustBackend: ZcashRustBackendWelding {
-    let confirmationsPolicy: ConfirmationsPolicy = ConfirmationsPolicy.defaultTransferPolicy()
+    /// Override confirmation policy for payment link flows (1 confirmation instead of 10)
+    static var overrideConfirmationsPolicy: ConfirmationsPolicy?
+
+    let confirmationsPolicy: ConfirmationsPolicy = ZcashRustBackend.overrideConfirmationsPolicy ?? ConfirmationsPolicy.defaultTransferPolicy()
     let shieldingConfirmationsPolicy: ConfirmationsPolicy = ConfirmationsPolicy.defaultShieldingPolicy()
 
     let dbData: (String, UInt)

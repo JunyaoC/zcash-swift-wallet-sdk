@@ -9,23 +9,32 @@ import Foundation
 
 struct BundleCheckpointSource: CheckpointSource {
     var network: NetworkType
-    
+
     var saplingActivation: Checkpoint
-    
+
+    /// Runtime override directory for custom checkpoints (payment link claims)
+    public static var customCheckpointDirectory: URL?
+
     init(network: NetworkType) {
         self.network = network
         self.saplingActivation = if network == .mainnet { Checkpoint.mainnetMin } else { Checkpoint.testnetMin }
     }
 
     func latestKnownCheckpoint() -> Checkpoint {
-        Checkpoint.birthday(
+        // Always use bundled — custom checkpoints are only for birthday
+        return Checkpoint.birthday(
             with: .max,
             checkpointDirectory: BundleCheckpointURLProvider.default.url(self.network)
         ) ?? saplingActivation
     }
-    
+
     func birthday(for height: BlockHeight) -> Checkpoint {
-        Checkpoint.birthday(
+        // Check custom directory first — allows starting scan from exact height
+        if let customDir = BundleCheckpointSource.customCheckpointDirectory,
+           let cp = Checkpoint.birthday(with: height, checkpointDirectory: customDir) {
+            return cp
+        }
+        return Checkpoint.birthday(
             with: height,
             checkpointDirectory: BundleCheckpointURLProvider.default.url(self.network)
         ) ?? saplingActivation
